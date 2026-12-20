@@ -1,0 +1,854 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#4f46e5" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <title>VaultFlow — Universal Financial Hub</title>
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="icon" type="image/svg+xml" href="./icon-192.svg" />
+  <link rel="apple-touch-icon" href="./icon-192.svg" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          colors: {
+            brand: {
+              50: '#eef2ff',
+              500: '#6366f1',
+              600: '#4f46e5',
+              700: '#4338ca'
+            }
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    * { -webkit-tap-highlight-color: transparent; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", Roboto, sans-serif;
+      background: #f8fafc;
+      color: #0f172a;
+      margin: 0;
+      padding-bottom: calc(96px + env(safe-area-inset-bottom, 0px));
+    }
+    .dark body { background: #090d16; color: #f1f5f9; }
+    #mobile-bottom-nav {
+      position: fixed;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      z-index: 9999;
+      padding-bottom: env(safe-area-inset-bottom, 0px);
+    }
+    #custom-picker-modal {
+      z-index: 10050;
+    }
+  </style>
+</head>
+<body class="min-h-screen transition-colors duration-200">
+  <div id="auth-screen" class="min-h-screen flex items-center justify-center p-5">
+    <div class="w-full max-w-md rounded-3xl bg-white/90 dark:bg-slate-900/90 backdrop-blur-xl border border-slate-200/70 dark:border-slate-800 p-6 shadow-xl">
+      <div class="flex items-center gap-3 mb-6">
+        <div class="w-11 h-11 rounded-2xl bg-gradient-to-br from-indigo-600 via-violet-600 to-purple-700 flex items-center justify-center text-white font-bold text-lg shadow">V</div>
+        <div>
+          <h1 class="text-xl font-bold tracking-tight">VaultFlow</h1>
+          <p class="text-xs text-slate-500 dark:text-slate-400">Universal Offline & Online Financial Hub</p>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-2 gap-1.5 p-1 rounded-2xl bg-slate-100 dark:bg-slate-800 mb-5">
+        <button id="tab-signin" onclick="setAuthMode('signin')" class="py-2 rounded-xl text-sm font-semibold bg-white dark:bg-slate-900 shadow-sm">Sign In</button>
+        <button id="tab-signup" onclick="setAuthMode('signup')" class="py-2 rounded-xl text-sm font-semibold text-slate-500">Create Account</button>
+      </div>
+
+      <form id="auth-form" onsubmit="handleAuthSubmit(event)" class="space-y-3.5">
+        <div id="signup-name-wrap" class="hidden">
+          <label class="block text-xs font-medium text-slate-500 mb-1">Full Name</label>
+          <input id="auth-name" type="text" placeholder="Your name" class="w-full px-4 py-3 rounded-2xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 outline-none focus:border-indigo-500" />
+        </div>
+        <div>
+          <label class="block text-xs font-medium text-slate-500 mb-1">Email</label>
+          <input id="auth-email" type="email" required autocomplete="email" placeholder="you@example.com" class="w-full px-4 py-3 rounded-2xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 outline-none focus:border-indigo-500" />
+        </div>
+        <div>
+          <label class="block text-xs font-medium text-slate-500 mb-1">Password</label>
+          <div class="relative">
+            <input id="auth-password" type="password" required autocomplete="current-password" placeholder="••••••••" class="w-full px-4 py-3 pr-12 rounded-2xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 outline-none focus:border-indigo-500" />
+            <button type="button" onclick="toggleInputVisibility('auth-password')" class="absolute right-3 top-1/2 -translate-y-1/2 text-xs font-semibold text-slate-500 px-2 py-1">Show</button>
+          </div>
+        </div>
+        <p id="auth-error" class="text-xs text-rose-500 hidden"></p>
+        <button type="submit" id="auth-submit-btn" class="w-full py-3.5 rounded-2xl bg-gradient-to-r from-indigo-600 to-violet-600 text-white font-semibold shadow-lg shadow-indigo-500/25">Sign In</button>
+      </form>
+
+      <div class="mt-4 flex items-center justify-between text-xs">
+        <button type="button" onclick="openForgotModal()" class="text-indigo-600 dark:text-indigo-400 font-medium hover:underline">Forgot password?</button>
+        <button type="button" onclick="continueAsGuest()" class="text-slate-500 hover:text-slate-700 dark:hover:text-slate-300 font-medium">Continue as Guest</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="app-shell" class="hidden max-w-2xl mx-auto px-4 pt-4">
+    <header class="flex items-center justify-between gap-3 mb-4">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-2xl bg-gradient-to-br from-indigo-600 to-violet-600 flex items-center justify-center text-white font-bold shadow">V</div>
+        <div>
+          <div class="flex items-center gap-2">
+            <h1 class="font-bold text-base leading-tight">VaultFlow</h1>
+            <span id="net-status-pill" class="inline-flex items-center gap-1 text-[11px] px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 font-medium">
+              <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span> Online • Live
+            </span>
+          </div>
+          <p id="live-clock" class="text-xs text-slate-500 dark:text-slate-400"></p>
+        </div>
+      </div>
+      <div class="flex items-center gap-2">
+        <button onclick="openCurrencyModal()" aria-label="Currency Settings" class="px-3 py-2 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 text-xs font-semibold shadow-sm">
+          <span id="header-pair-label">GBP → BDT</span>
+        </button>
+        <button onclick="toggleTheme()" aria-label="Toggle Theme" class="w-10 h-10 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 flex items-center justify-center shadow-sm">🌓</button>
+      </div>
+    </header>
+
+    <main id="app-main" class="space-y-4">
+      <section id="view-home" class="tab-view space-y-4">
+        <div class="rounded-3xl p-6 text-white bg-gradient-to-br from-indigo-600 via-violet-600 to-purple-700 shadow-xl shadow-indigo-500/20">
+          <p class="text-xs uppercase tracking-wider text-indigo-100/90 font-semibold">Total Net Balance</p>
+          <h2 id="home-net-balance" class="text-3xl font-bold mt-1 tracking-tight">£0.00</h2>
+          <p id="home-net-secondary" class="text-xs text-indigo-100/85 mt-1"></p>
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div class="rounded-2xl p-4 bg-white dark:bg-slate-900 border border-slate-200/70 dark:border-slate-800">
+            <p class="text-xs text-slate-500">Earned</p>
+            <p id="kpi-earned" class="text-lg font-bold text-emerald-600 mt-1">£0.00</p>
+          </div>
+          <div class="rounded-2xl p-4 bg-white dark:bg-slate-900 border border-slate-200/70 dark:border-slate-800">
+            <p class="text-xs text-slate-500">Spent</p>
+            <p id="kpi-spent" class="text-lg font-bold text-rose-500 mt-1">£0.00</p>
+          </div>
+          <div class="rounded-2xl p-4 bg-white dark:bg-slate-900 border border-slate-200/70 dark:border-slate-800">
+            <p class="text-xs text-slate-500">Vault Savings</p>
+            <p id="kpi-vault" class="text-lg font-bold text-indigo-600 dark:text-indigo-400 mt-1">£0.00</p>
+          </div>
+          <div class="rounded-2xl p-4 bg-white dark:bg-slate-900 border border-slate-200/70 dark:border-slate-800">
+            <p class="text-xs text-slate-500">Hours Logged</p>
+            <p id="kpi-hours" class="text-lg font-bold mt-1">0.0h</p>
+          </div>
+        </div>
+      </section>
+
+      <section id="view-work" class="tab-view hidden space-y-4">
+        <div class="rounded-3xl p-5 bg-gradient-to-br from-indigo-600 via-violet-600 to-purple-700 text-white shadow-lg">
+          <div class="flex items-center justify-between text-xs uppercase tracking-wider text-indigo-100">
+            <span>Live Shift Timer</span>
+            <span id="timer-status-badge" class="px-2.5 py-0.5 rounded-full bg-white/15">Idle</span>
+          </div>
+          <div id="live-timer-display" class="text-4xl font-mono font-bold my-3">00:00:00</div>
+          <button onclick="openPicker('job')" class="w-full text-left px-4 py-3 rounded-2xl bg-white/15 backdrop-blur text-sm font-medium mb-3 flex items-center justify-between">
+            <span id="selected-job-label">Main Job (£10.00/hr) ★</span>
+            <span>▾</span>
+          </button>
+          <button id="toggle-shift-btn" onclick="toggleShiftTimer()" class="w-full py-3 rounded-2xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold">Start Shift</button>
+        </div>
+
+        <div class="rounded-3xl p-5 bg-white dark:bg-slate-900 border border-slate-200/70 dark:border-slate-800 space-y-3">
+          <div class="flex items-center justify-between">
+            <h3 class="font-bold text-sm">Job Profiles & Hourly Rates</h3>
+            <span class="text-xs text-slate-400">Single clean card</span>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+            <input id="job-name-input" type="text" placeholder="Job name" class="sm:col-span-2 px-3.5 py-2.5 rounded-2xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm outline-none" />
+            <input id="job-rate-input" type="number" step="0.01" placeholder="Rate / hr" class="px-3.5 py-2.5 rounded-2xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm outline-none" />
+          </div>
+          <button onclick="addJobProfile()" class="w-full py-2.5 rounded-2xl bg-indigo-600 text-white text-sm font-semibold">Add Job</button>
+          <div id="jobs-list" class="space-y-2 pt-1"></div>
+        </div>
+      </section>
+
+      <section id="view-spend" class="tab-view hidden space-y-4">
+        <div class="rounded-3xl p-5 bg-white dark:bg-slate-900 border border-slate-200/70 dark:border-slate-800 space-y-3">
+          <h3 class="font-bold text-sm">Add Daily Expense</h3>
+          <button onclick="openPicker('category')" class="w-full text-left px-4 py-3 rounded-2xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm font-medium flex items-center justify-between">
+            <span id="selected-category-label">🍔 Food</span>
+            <span>▾</span>
+          </button>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            <input id="expense-amount" type="number" step="0.01" placeholder="Amount" class="px-4 py-3 rounded-2xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm outline-none" />
+            <input id="expense-note" type="text" placeholder="Note (optional)" class="px-4 py-3 rounded-2xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm outline-none" />
+          </div>
+          <button onclick="addExpense()" class="w-full py-3 rounded-2xl bg-rose-500 text-white font-semibold text-sm">Add Expense</button>
+        </div>
+        <div id="expenses-list" class="space-y-2"></div>
+      </section>
+
+      <section id="view-goals" class="tab-view hidden space-y-4">
+        <div class="rounded-3xl p-5 bg-white dark:bg-slate-900 border border-slate-200/70 dark:border-slate-800 space-y-3">
+          <h3 class="font-bold text-sm">Savings Goals</h3>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            <input id="goal-title" type="text" placeholder="Goal name (e.g., Emergency Fund)" class="px-4 py-3 rounded-2xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm outline-none" />
+            <input id="goal-target" type="number" step="0.01" placeholder="Target amount" class="px-4 py-3 rounded-2xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm outline-none" />
+          </div>
+          <button onclick="addGoal()" class="w-full py-3 rounded-2xl bg-indigo-600 text-white font-semibold text-sm">Create Goal</button>
+        </div>
+        <div id="goals-list" class="space-y-2.5"></div>
+      </section>
+
+      <section id="view-vault" class="tab-view hidden space-y-4">
+        <div class="rounded-3xl p-5 bg-white dark:bg-slate-900 border border-slate-200/70 dark:border-slate-800 space-y-3">
+          <p class="text-xs text-slate-500">Vault Balance</p>
+          <p id="vault-balance-display" class="text-3xl font-bold text-indigo-600 dark:text-indigo-400">£0.00</p>
+          <div class="grid grid-cols-2 gap-2.5">
+            <input id="vault-amount" type="number" step="0.01" placeholder="Amount" class="col-span-2 px-4 py-3 rounded-2xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm outline-none" />
+            <button onclick="vaultAction('deposit')" class="py-3 rounded-2xl bg-emerald-600 text-white font-semibold text-sm">Deposit</button>
+            <button onclick="vaultAction('withdraw')" class="py-3 rounded-2xl bg-slate-800 dark:bg-slate-700 text-white font-semibold text-sm">Withdraw</button>
+          </div>
+        </div>
+        <div id="vault-history" class="space-y-2"></div>
+      </section>
+
+      <section id="view-profile" class="tab-view hidden space-y-4">
+        <div class="rounded-3xl p-5 bg-white dark:bg-slate-900 border border-slate-200/70 dark:border-slate-800 space-y-3">
+          <h3 class="font-bold text-sm">Account & Security</h3>
+          <p id="profile-account-info" class="text-xs text-slate-500"></p>
+          <div class="grid grid-cols-2 gap-2.5 pt-1">
+            <button onclick="openChangePasswordModal()" class="py-2.5 px-3 rounded-2xl bg-slate-100 dark:bg-slate-800 text-xs font-semibold">Change Password</button>
+            <button onclick="openForgotModal()" class="py-2.5 px-3 rounded-2xl bg-slate-100 dark:bg-slate-800 text-xs font-semibold">Forgot Password</button>
+          </div>
+          <div class="grid grid-cols-2 gap-2.5">
+            <button onclick="exportBackup()" class="py-2.5 px-3 rounded-2xl bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 text-xs font-semibold">Backup</button>
+            <label class="py-2.5 px-3 rounded-2xl bg-indigo-500/15 text-indigo-700 dark:text-indigo-300 text-xs font-semibold text-center cursor-pointer">
+              Restore
+              <input type="file" accept="application/json" onchange="restoreBackup(event)" class="hidden" />
+            </label>
+          </div>
+          <button onclick="signOut()" class="w-full py-3 rounded-2xl bg-rose-500/15 text-rose-600 dark:text-rose-400 font-semibold text-sm">Sign Out</button>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <nav id="mobile-bottom-nav" class="hidden px-3 pb-2">
+    <div class="max-w-xl mx-auto h-[68px] rounded-3xl bg-white/90 dark:bg-slate-900/90 backdrop-blur-xl border border-slate-200/80 dark:border-slate-800 shadow-2xl grid grid-cols-6 items-center px-1.5">
+      <button data-tab="home" onclick="switchTab('home')" class="nav-btn flex flex-col items-center justify-center py-2 rounded-2xl text-[11px] font-semibold"><span>🏠</span><span>Home</span></button>
+      <button data-tab="work" onclick="switchTab('work')" class="nav-btn flex flex-col items-center justify-center py-2 rounded-2xl text-[11px] font-semibold"><span>⏱</span><span>Work</span></button>
+      <button data-tab="spend" onclick="switchTab('spend')" class="nav-btn flex flex-col items-center justify-center py-2 rounded-2xl text-[11px] font-semibold"><span>🧾</span><span>Spend</span></button>
+      <button data-tab="goals" onclick="switchTab('goals')" class="nav-btn flex flex-col items-center justify-center py-2 rounded-2xl text-[11px] font-semibold"><span>🎯</span><span>Goals</span></button>
+      <button data-tab="vault" onclick="switchTab('vault')" class="nav-btn flex flex-col items-center justify-center py-2 rounded-2xl text-[11px] font-semibold"><span>🔒</span><span>Vault</span></button>
+      <button data-tab="profile" onclick="switchTab('profile')" class="nav-btn flex flex-col items-center justify-center py-2 rounded-2xl text-[11px] font-semibold"><span>👤</span><span>Profile</span></button>
+    </div>
+  </nav>
+
+  <div id="custom-picker-modal" class="fixed inset-0 hidden items-end justify-center bg-slate-950/50 backdrop-blur-sm">
+    <div class="w-full max-w-xl rounded-t-3xl bg-white dark:bg-slate-900 p-5 pb-8 shadow-2xl">
+      <div class="flex items-center justify-between mb-3">
+        <h3 id="picker-title" class="font-bold text-base">Select Option</h3>
+        <button onclick="closePicker()" class="w-8 h-8 rounded-full bg-slate-100 dark:bg-slate-800 font-bold">✕</button>
+      </div>
+      <div id="picker-options" class="max-h-[60vh] overflow-y-auto space-y-2"></div>
+    </div>
+  </div>
+
+  <div id="currency-modal" class="fixed inset-0 hidden items-center justify-center p-4 bg-slate-950/55 backdrop-blur-sm z-[10060]">
+    <div class="w-full max-w-md rounded-3xl bg-white dark:bg-slate-900 p-6 shadow-2xl space-y-4">
+      <div class="flex items-center justify-between">
+        <div>
+          <h3 class="font-bold text-base">Universal Currency & Region</h3>
+          <p class="text-xs text-slate-500">Automatic online market rates with offline cache</p>
+        </div>
+        <button onclick="closeCurrencyModal()" class="w-8 h-8 rounded-full bg-slate-100 dark:bg-slate-800 font-bold">✕</button>
+      </div>
+      <div class="space-y-3">
+        <div>
+          <label class="block text-xs text-slate-500 mb-1">Primary Currency</label>
+          <button onclick="openPicker('primaryCurrency')" class="w-full text-left px-4 py-3 rounded-2xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm font-medium flex justify-between">
+            <span id="modal-primary-label">GBP (£)</span><span>▾</span>
+          </button>
+        </div>
+        <div>
+          <label class="block text-xs text-slate-500 mb-1">Secondary / Home Currency</label>
+          <button onclick="openPicker('secondaryCurrency')" class="w-full text-left px-4 py-3 rounded-2xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm font-medium flex justify-between">
+            <span id="modal-secondary-label">BDT (৳)</span><span>▾</span>
+          </button>
+        </div>
+        <div class="rounded-2xl p-3.5 bg-indigo-500/10 border border-indigo-500/20 flex items-center justify-between text-xs">
+          <span class="font-medium text-indigo-700 dark:text-indigo-300">Live Market Rate</span>
+          <span id="modal-live-rate" class="font-bold text-indigo-700 dark:text-indigo-300">Fetching...</span>
+        </div>
+      </div>
+      <button onclick="closeCurrencyModal()" class="w-full py-3 rounded-2xl bg-indigo-600 text-white font-semibold text-sm">Done</button>
+    </div>
+  </div>
+
+  <div id="security-modal" class="fixed inset-0 hidden items-center justify-center p-4 bg-slate-950/55 backdrop-blur-sm z-[10070]">
+    <div class="w-full max-w-md rounded-3xl bg-white dark:bg-slate-900 p-6 shadow-2xl space-y-4">
+      <div class="flex items-center justify-between">
+        <h3 id="security-modal-title" class="font-bold text-base">Security</h3>
+        <button onclick="closeSecurityModal()" class="w-8 h-8 rounded-full bg-slate-100 dark:bg-slate-800 font-bold">✕</button>
+      </div>
+      <div id="security-modal-body" class="space-y-3"></div>
+    </div>
+  </div>
+
+  <script>
+    const CURRENCIES = {
+      GBP: { symbol: '£', name: 'British Pound' },
+      BDT: { symbol: '৳', name: 'Bangladeshi Taka' },
+      USD: { symbol: '$', name: 'US Dollar' },
+      EUR: { symbol: '€', name: 'Euro' },
+      INR: { symbol: '₹', name: 'Indian Rupee' },
+      AED: { symbol: 'د.إ', name: 'UAE Dirham' },
+      SAR: { symbol: '﷼', name: 'Saudi Riyal' },
+      CAD: { symbol: 'CA$', name: 'Canadian Dollar' },
+      AUD: { symbol: 'A$', name: 'Australian Dollar' },
+      JPY: { symbol: '¥', name: 'Japanese Yen' },
+      NONE: { symbol: '', name: 'None (Single Currency)' }
+    };
+
+    const CATEGORIES = [
+      { id: 'Food', label: '🍔 Food' },
+      { id: 'Transport', label: '🚌 Transport' },
+      { id: 'Rent', label: '🏠 Rent' },
+      { id: 'Tuition', label: '🎓 Tuition' },
+      { id: 'Bills', label: '💡 Bills' },
+      { id: 'Shopping', label: '🛍️ Shopping' },
+      { id: 'Other', label: '✨ Other' }
+    ];
+
+    const STORAGE_KEY = 'vaultflow_state_v1';
+    const RATE_CACHE_KEY = 'vaultflow_rate_cache_v1';
+
+    const defaultState = {
+      authMode: 'signin',
+      currentUser: null,
+      users: [],
+      theme: 'light',
+      activeTab: 'home',
+      primaryCurrency: 'GBP',
+      secondaryCurrency: 'BDT',
+      rates: { GBP: 1, USD: 1.27, EUR: 1.17, BDT: 152, INR: 106, AED: 4.66, SAR: 4.76, CAD: 1.75, AUD: 1.92, JPY: 196 },
+      rateUpdatedAt: null,
+      jobs: [
+        { id: 'j1', name: 'Main Job', rate: 10, isDefault: true },
+        { id: 'j2', name: 'Delivery', rate: 12.5, isDefault: false }
+      ],
+      selectedJobId: 'j1',
+      timerRunning: false,
+      timerStart: null,
+      shifts: [],
+      selectedCategory: 'Food',
+      expenses: [],
+      goals: [],
+      vaultBalance: 0,
+      vaultHistory: []
+    };
+
+    let state = loadState();
+    let timerInterval = null;
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return structuredClone(defaultState);
+        return { ...structuredClone(defaultState), ...JSON.parse(raw) };
+      } catch {
+        return structuredClone(defaultState);
+      }
+    }
+
+    function saveState() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    }
+
+    function applyTheme() {
+      document.documentElement.classList.toggle('dark', state.theme === 'dark');
+    }
+
+    function toggleTheme() {
+      state.theme = state.theme === 'dark' ? 'light' : 'dark';
+      applyTheme();
+      saveState();
+    }
+
+    function fmtPrimary(amount) {
+      const sym = (CURRENCIES[state.primaryCurrency] || CURRENCIES.GBP).symbol;
+      return `${sym}${Number(amount || 0).toFixed(2)}`;
+    }
+
+    function getPairRate() {
+      if (state.secondaryCurrency === 'NONE' || state.primaryCurrency === state.secondaryCurrency) return 1;
+      const base = state.rates[state.primaryCurrency] || 1;
+      const target = state.rates[state.secondaryCurrency] || 1;
+      return target / base;
+    }
+
+    function fmtSecondary(amount) {
+      if (state.secondaryCurrency === 'NONE' || state.primaryCurrency === state.secondaryCurrency) return '';
+      const sym = (CURRENCIES[state.secondaryCurrency] || { symbol: '' }).symbol;
+      const converted = Number(amount || 0) * getPairRate();
+      return `≈ ${sym}${converted.toFixed(2)} ${state.secondaryCurrency}`;
+    }
+
+    async function fetchLiveRates() {
+      updateNetworkPill();
+      try {
+        const res = await fetch(`https://open.er-api.com/v6/latest/${state.primaryCurrency}`);
+        if (!res.ok) throw new Error('Network error');
+        const data = await res.json();
+        if (data && data.rates) {
+          const normalized = { [state.primaryCurrency]: 1 };
+          Object.keys(CURRENCIES).forEach((code) => {
+            if (code !== 'NONE' && data.rates[code]) normalized[code] = data.rates[code];
+          });
+          state.rates = normalized;
+          state.rateUpdatedAt = new Date().toISOString();
+          localStorage.setItem(RATE_CACHE_KEY, JSON.stringify({ rates: normalized, updatedAt: state.rateUpdatedAt }));
+          saveState();
+          renderAll();
+        }
+      } catch {
+        const cached = localStorage.getItem(RATE_CACHE_KEY);
+        if (cached) {
+          try {
+            const parsed = JSON.parse(cached);
+            if (parsed.rates) state.rates = parsed.rates;
+          } catch {}
+        }
+        renderAll();
+      }
+    }
+
+    function updateNetworkPill() {
+      const online = navigator.onLine;
+      const pill = document.getElementById('net-status-pill');
+      if (!pill) return;
+      pill.className = online
+        ? 'inline-flex items-center gap-1 text-[11px] px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 font-medium'
+        : 'inline-flex items-center gap-1 text-[11px] px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-600 dark:text-amber-400 font-medium';
+      pill.innerHTML = `<span class="w-1.5 h-1.5 rounded-full ${online ? 'bg-emerald-500' : 'bg-amber-500'}"></span> ${online ? 'Online • Live' : 'Offline • Cached'}`;
+    }
+
+    function setAuthMode(mode) {
+      state.authMode = mode;
+      document.getElementById('signup-name-wrap').classList.toggle('hidden', mode !== 'signup');
+      document.getElementById('auth-submit-btn').textContent = mode === 'signup' ? 'Create Account' : 'Sign In';
+      document.getElementById('auth-error').classList.add('hidden');
+      document.getElementById('tab-signin').className = mode === 'signin'
+        ? 'py-2 rounded-xl text-sm font-semibold bg-white dark:bg-slate-900 shadow-sm'
+        : 'py-2 rounded-xl text-sm font-semibold text-slate-500';
+      document.getElementById('tab-signup').className = mode === 'signup'
+        ? 'py-2 rounded-xl text-sm font-semibold bg-white dark:bg-slate-900 shadow-sm'
+        : 'py-2 rounded-xl text-sm font-semibold text-slate-500';
+    }
+
+    function toggleInputVisibility(id) {
+      const el = document.getElementById(id);
+      el.type = el.type === 'password' ? 'text' : 'password';
+    }
+
+    function showAuthError(msg) {
+      const el = document.getElementById('auth-error');
+      el.textContent = msg;
+      el.classList.remove('hidden');
+    }
+
+    function handleAuthSubmit(e) {
+      e.preventDefault();
+      const email = document.getElementById('auth-email').value.trim().toLowerCase();
+      const password = document.getElementById('auth-password').value;
+      const name = document.getElementById('auth-name').value.trim();
+
+      if (state.authMode === 'signup') {
+        if (password.length < 6) return showAuthError('Password must be at least 6 characters.');
+        if (state.users.some((u) => u.email === email)) return showAuthError('Account already exists. Please sign in.');
+        state.users.push({ name: name || email.split('@')[0], email, password });
+        saveState();
+        setAuthMode('signin');
+        document.getElementById('auth-password').value = '';
+        showAuthError('Account created! Please sign in manually.');
+        return;
+      }
+
+      const found = state.users.find((u) => u.email === email && u.password === password);
+      if (!found) return showAuthError('Invalid email or password.');
+      state.currentUser = { name: found.name, email: found.email, type: 'local' };
+      saveState();
+      enterApp();
+    }
+
+    function continueAsGuest() {
+      state.currentUser = { name: 'Guest User', email: 'guest@local', type: 'guest' };
+      saveState();
+      enterApp();
+    }
+
+    function signOut() {
+      state.currentUser = null;
+      saveState();
+      document.getElementById('app-shell').classList.add('hidden');
+      document.getElementById('mobile-bottom-nav').classList.add('hidden');
+      document.getElementById('auth-screen').classList.remove('hidden');
+    }
+
+    function enterApp() {
+      document.getElementById('auth-screen').classList.add('hidden');
+      document.getElementById('app-shell').classList.remove('hidden');
+      document.getElementById('mobile-bottom-nav').classList.remove('hidden');
+      switchTab(state.activeTab || 'home');
+      fetchLiveRates();
+      renderAll();
+    }
+
+    function switchTab(tabId) {
+      closePicker();
+      state.activeTab = tabId;
+      saveState();
+      document.querySelectorAll('.tab-view').forEach((v) => v.classList.add('hidden'));
+      const activeView = document.getElementById(`view-${tabId}`);
+      if (activeView) activeView.classList.remove('hidden');
+      document.querySelectorAll('.nav-btn').forEach((btn) => {
+        const isActive = btn.dataset.tab === tabId;
+        btn.className = isActive
+          ? 'nav-btn flex flex-col items-center justify-center py-2 rounded-2xl text-[11px] font-semibold bg-indigo-600/15 text-indigo-600 dark:text-indigo-300'
+          : 'nav-btn flex flex-col items-center justify-center py-2 rounded-2xl text-[11px] font-semibold text-slate-500';
+      });
+    }
+
+    function openPicker(type) {
+      const modal = document.getElementById('custom-picker-modal');
+      const title = document.getElementById('picker-title');
+      const box = document.getElementById('picker-options');
+      box.innerHTML = '';
+
+      if (type === 'category') {
+        title.textContent = 'Select Expense Category';
+        CATEGORIES.forEach((c) => {
+          const active = state.selectedCategory === c.id;
+          box.innerHTML += `<button onclick="selectCategory('${c.id}')" class="w-full px-4 py-3 rounded-2xl border ${active ? 'border-indigo-500 bg-indigo-500/10' : 'border-slate-200 dark:border-slate-800'} flex items-center justify-between text-sm font-medium"><span>${c.label}</span><span>${active ? '✓' : ''}</span></button>`;
+        });
+      } else if (type === 'job') {
+        title.textContent = 'Select Job Profile';
+        state.jobs.forEach((j) => {
+          const active = state.selectedJobId === j.id;
+          box.innerHTML += `<button onclick="selectJob('${j.id}')" class="w-full px-4 py-3 rounded-2xl border ${active ? 'border-indigo-500 bg-indigo-500/10' : 'border-slate-200 dark:border-slate-800'} flex items-center justify-between text-sm font-medium"><span>${j.name} (${fmtPrimary(j.rate)}/hr) ${j.isDefault ? '★' : ''}</span><span>${active ? '✓' : ''}</span></button>`;
+        });
+      } else if (type === 'primaryCurrency' || type === 'secondaryCurrency') {
+        const isPrimary = type === 'primaryCurrency';
+        title.textContent = isPrimary ? 'Select Primary Currency' : 'Select Secondary Currency';
+        Object.entries(CURRENCIES).forEach(([code, info]) => {
+          if (isPrimary && code === 'NONE') return;
+          const active = (isPrimary ? state.primaryCurrency : state.secondaryCurrency) === code;
+          box.innerHTML += `<button onclick="selectCurrency('${type}', '${code}')" class="w-full px-4 py-3 rounded-2xl border ${active ? 'border-indigo-500 bg-indigo-500/10' : 'border-slate-200 dark:border-slate-800'} flex items-center justify-between text-sm font-medium"><span>${code} ${info.symbol ? `(${info.symbol})` : ''} — ${info.name}</span><span>${active ? '✓' : ''}</span></button>`;
+        });
+      }
+
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closePicker() {
+      const modal = document.getElementById('custom-picker-modal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    function selectCategory(cat) { state.selectedCategory = cat; saveState(); closePicker(); renderAll(); }
+    function selectJob(id) { state.selectedJobId = id; saveState(); closePicker(); renderAll(); }
+    function selectCurrency(type, code) {
+      if (type === 'primaryCurrency') state.primaryCurrency = code;
+      else state.secondaryCurrency = code;
+      saveState();
+      closePicker();
+      fetchLiveRates();
+    }
+
+    function openCurrencyModal() {
+      document.getElementById('currency-modal').classList.remove('hidden');
+      document.getElementById('currency-modal').classList.add('flex');
+      renderCurrencyModal();
+    }
+    function closeCurrencyModal() {
+      document.getElementById('currency-modal').classList.add('hidden');
+      document.getElementById('currency-modal').classList.remove('flex');
+    }
+    function renderCurrencyModal() {
+      const p = CURRENCIES[state.primaryCurrency] || CURRENCIES.GBP;
+      const s = CURRENCIES[state.secondaryCurrency] || CURRENCIES.NONE;
+      document.getElementById('modal-primary-label').textContent = `${state.primaryCurrency} (${p.symbol}) — ${p.name}`;
+      document.getElementById('modal-secondary-label').textContent = state.secondaryCurrency === 'NONE' ? 'None (Single Currency)' : `${state.secondaryCurrency} (${s.symbol}) — ${s.name}`;
+      document.getElementById('modal-live-rate').textContent = state.secondaryCurrency === 'NONE'
+        ? 'Single Currency Mode'
+        : `1 ${state.primaryCurrency} = ${getPairRate().toFixed(2)} ${state.secondaryCurrency}`;
+    }
+
+    function addJobProfile() {
+      const name = document.getElementById('job-name-input').value.trim();
+      const rate = parseFloat(document.getElementById('job-rate-input').value);
+      if (!name || isNaN(rate) || rate <= 0) return;
+      const id = 'j_' + Date.now();
+      state.jobs.push({ id, name, rate, isDefault: state.jobs.length === 0 });
+      state.selectedJobId = id;
+      document.getElementById('job-name-input').value = '';
+      document.getElementById('job-rate-input').value = '';
+      saveState();
+      renderAll();
+    }
+
+    function setDefaultJob(id) {
+      state.jobs.forEach((j) => (j.isDefault = j.id === id));
+      state.selectedJobId = id;
+      saveState();
+      renderAll();
+    }
+
+    function deleteJob(id) {
+      if (state.jobs.length <= 1) return;
+      state.jobs = state.jobs.filter((j) => j.id !== id);
+      if (!state.jobs.some((j) => j.isDefault)) state.jobs[0].isDefault = true;
+      if (!state.jobs.some((j) => j.id === state.selectedJobId)) state.selectedJobId = state.jobs[0].id;
+      saveState();
+      renderAll();
+    }
+
+    function toggleShiftTimer() {
+      if (!state.timerRunning) {
+        state.timerRunning = true;
+        state.timerStart = Date.now();
+      } else {
+        const elapsedHours = Math.max(0.01, (Date.now() - state.timerStart) / 3600000);
+        const job = state.jobs.find((j) => j.id === state.selectedJobId) || state.jobs[0];
+        state.shifts.unshift({ id: 's_' + Date.now(), jobName: job.name, hours: elapsedHours, earned: elapsedHours * job.rate, at: new Date().toISOString() });
+        state.timerRunning = false;
+        state.timerStart = null;
+      }
+      saveState();
+      renderAll();
+    }
+
+    function addExpense() {
+      const amount = parseFloat(document.getElementById('expense-amount').value);
+      const note = document.getElementById('expense-note').value.trim();
+      if (isNaN(amount) || amount <= 0) return;
+      state.expenses.unshift({ id: 'e_' + Date.now(), category: state.selectedCategory, amount, note, at: new Date().toISOString() });
+      document.getElementById('expense-amount').value = '';
+      document.getElementById('expense-note').value = '';
+      saveState();
+      renderAll();
+    }
+
+    function addGoal() {
+      const title = document.getElementById('goal-title').value.trim();
+      const target = parseFloat(document.getElementById('goal-target').value);
+      if (!title || isNaN(target) || target <= 0) return;
+      state.goals.push({ id: 'g_' + Date.now(), title, target, saved: 0 });
+      document.getElementById('goal-title').value = '';
+      document.getElementById('goal-target').value = '';
+      saveState();
+      renderAll();
+    }
+
+    function contributeGoal(id) {
+      const g = state.goals.find((x) => x.id === id);
+      if (!g) return;
+      g.saved = Math.min(g.target, g.saved + 50);
+      saveState();
+      renderAll();
+    }
+
+    function vaultAction(type) {
+      const amt = parseFloat(document.getElementById('vault-amount').value);
+      if (isNaN(amt) || amt <= 0) return;
+      if (type === 'deposit') {
+        state.vaultBalance += amt;
+        state.vaultHistory.unshift({ id: 'v_' + Date.now(), type: 'Deposit', amount: amt });
+      } else {
+        state.vaultBalance = Math.max(0, state.vaultBalance - amt);
+        state.vaultHistory.unshift({ id: 'v_' + Date.now(), type: 'Withdraw', amount: amt });
+      }
+      document.getElementById('vault-amount').value = '';
+      saveState();
+      renderAll();
+    }
+
+    function openChangePasswordModal() {
+      const modal = document.getElementById('security-modal');
+      document.getElementById('security-modal-title').textContent = 'Change Password';
+      if (!state.currentUser || state.currentUser.type !== 'local') {
+        document.getElementById('security-modal-body').innerHTML = '<p class="text-xs text-slate-500">Guest sessions do not use a local password.</p>';
+      } else {
+        document.getElementById('security-modal-body').innerHTML = `
+          <input id="cp-current" type="password" placeholder="Current password" class="w-full px-4 py-3 rounded-2xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm" />
+          <input id="cp-new" type="password" placeholder="New password (min 6 chars)" class="w-full px-4 py-3 rounded-2xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm" />
+          <p id="cp-msg" class="text-xs text-rose-500"></p>
+          <button onclick="submitChangePassword()" class="w-full py-3 rounded-2xl bg-indigo-600 text-white font-semibold text-sm">Update Password</button>
+        `;
+      }
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function submitChangePassword() {
+      const cur = document.getElementById('cp-current').value;
+      const nw = document.getElementById('cp-new').value;
+      const msg = document.getElementById('cp-msg');
+      const user = state.users.find((u) => u.email === state.currentUser.email);
+      if (!user || user.password !== cur) return (msg.textContent = 'Current password is incorrect.');
+      if (nw.length < 6) return (msg.textContent = 'New password must be at least 6 characters.');
+      user.password = nw;
+      saveState();
+      closeSecurityModal();
+    }
+
+    function openForgotModal() {
+      const modal = document.getElementById('security-modal');
+      document.getElementById('security-modal-title').textContent = 'Forgot Password';
+      document.getElementById('security-modal-body').innerHTML = `
+        <input id="fp-email" type="email" placeholder="Registered email" class="w-full px-4 py-3 rounded-2xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm" />
+        <input id="fp-new" type="password" placeholder="New password (min 6 chars)" class="w-full px-4 py-3 rounded-2xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm" />
+        <p id="fp-msg" class="text-xs text-rose-500"></p>
+        <button onclick="submitForgotPassword()" class="w-full py-3 rounded-2xl bg-indigo-600 text-white font-semibold text-sm">Reset Password</button>
+      `;
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function submitForgotPassword() {
+      const email = document.getElementById('fp-email').value.trim().toLowerCase();
+      const nw = document.getElementById('fp-new').value;
+      const msg = document.getElementById('fp-msg');
+      const user = state.users.find((u) => u.email === email);
+      if (!user) return (msg.textContent = 'No account found with this email.');
+      if (nw.length < 6) return (msg.textContent = 'Password must be at least 6 characters.');
+      user.password = nw;
+      saveState();
+      closeSecurityModal();
+    }
+
+    function closeSecurityModal() {
+      document.getElementById('security-modal').classList.add('hidden');
+      document.getElementById('security-modal').classList.remove('flex');
+    }
+
+    function exportBackup() {
+      const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = `vaultflow-backup-${new Date().toISOString().slice(0, 10)}.json`;
+      a.click();
+    }
+
+    function restoreBackup(e) {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        try {
+          state = { ...structuredClone(defaultState), ...JSON.parse(reader.result) };
+          saveState();
+          applyTheme();
+          renderAll();
+        } catch {}
+      };
+      reader.readAsText(file);
+    }
+
+    function renderAll() {
+      const earned = state.shifts.reduce((s, x) => s + Number(x.earned || 0), 0);
+      const spent = state.expenses.reduce((s, x) => s + Number(x.amount || 0), 0);
+      const hours = state.shifts.reduce((s, x) => s + Number(x.hours || 0), 0);
+      const net = earned - spent + state.vaultBalance;
+
+      document.getElementById('header-pair-label').textContent = state.secondaryCurrency === 'NONE'
+        ? state.primaryCurrency
+        : `${state.primaryCurrency} → ${state.secondaryCurrency}`;
+      document.getElementById('home-net-balance').textContent = fmtPrimary(net);
+      document.getElementById('home-net-secondary').textContent = fmtSecondary(net);
+      document.getElementById('kpi-earned').textContent = fmtPrimary(earned);
+      document.getElementById('kpi-spent').textContent = fmtPrimary(spent);
+      document.getElementById('kpi-vault').textContent = fmtPrimary(state.vaultBalance);
+      document.getElementById('kpi-hours').textContent = `${hours.toFixed(1)}h`;
+      document.getElementById('vault-balance-display').textContent = fmtPrimary(state.vaultBalance);
+
+      const job = state.jobs.find((j) => j.id === state.selectedJobId) || state.jobs[0];
+      if (job) {
+        document.getElementById('selected-job-label').textContent = `${job.name} (${fmtPrimary(job.rate)}/hr) ${job.isDefault ? '★' : ''}`;
+      }
+      document.getElementById('timer-status-badge').textContent = state.timerRunning ? 'Running' : 'Idle';
+      document.getElementById('toggle-shift-btn').textContent = state.timerRunning ? 'Stop & Save Shift' : 'Start Shift';
+
+      document.getElementById('jobs-list').innerHTML = state.jobs.map((j) => `
+        <div class="flex items-center justify-between px-3.5 py-2.5 rounded-2xl bg-slate-50 dark:bg-slate-800 text-sm">
+          <div><span class="font-semibold">${j.name}</span> <span class="text-slate-500">${fmtPrimary(j.rate)}/hr</span></div>
+          <div class="flex items-center gap-2">
+            <button onclick="setDefaultJob('${j.id}')" class="text-xs px-2.5 py-1 rounded-xl ${j.isDefault ? 'bg-emerald-500/15 text-emerald-600 font-semibold' : 'bg-slate-200 dark:bg-slate-700'}">${j.isDefault ? '★ Default' : 'Set Default'}</button>
+            ${state.jobs.length > 1 ? `<button onclick="deleteJob('${j.id}')" class="text-rose-500 text-xs px-1.5">✕</button>` : ''}
+          </div>
+        </div>
+      `).join('');
+
+      const catObj = CATEGORIES.find((c) => c.id === state.selectedCategory) || CATEGORIES[0];
+      document.getElementById('selected-category-label').textContent = catObj.label;
+
+      document.getElementById('expenses-list').innerHTML = state.expenses.map((ex) => `
+        <div class="flex items-center justify-between px-4 py-3 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/70 dark:border-slate-800 text-sm">
+          <div><p class="font-semibold">${ex.category}</p><p class="text-xs text-slate-500">${ex.note || 'Expense'}</p></div>
+          <p class="font-bold text-rose-500">-${fmtPrimary(ex.amount)}</p>
+        </div>
+      `).join('');
+
+      document.getElementById('goals-list').innerHTML = state.goals.map((g) => {
+        const pct = Math.min(100, Math.round((g.saved / g.target) * 100));
+        return `<div class="rounded-2xl p-4 bg-white dark:bg-slate-900 border border-slate-200/70 dark:border-slate-800 space-y-2">
+          <div class="flex justify-between text-sm font-semibold"><span>${g.title}</span><span>${fmtPrimary(g.saved)} / ${fmtPrimary(g.target)}</span></div>
+          <div class="h-2 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden"><div class="h-full bg-indigo-600" style="width:${pct}%"></div></div>
+          <button onclick="contributeGoal('${g.id}')" class="text-xs font-semibold text-indigo-600 dark:text-indigo-400">+ Add 50</button>
+        </div>`;
+      }).join('');
+
+      document.getElementById('vault-history').innerHTML = state.vaultHistory.map((h) => `
+        <div class="flex justify-between px-4 py-2.5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/70 dark:border-slate-800 text-xs">
+          <span class="font-semibold">${h.type}</span><span>${fmtPrimary(h.amount)}</span>
+        </div>
+      `).join('');
+
+      if (state.currentUser) {
+        document.getElementById('profile-account-info').textContent = `${state.currentUser.name} (${state.currentUser.email})`;
+      }
+      renderCurrencyModal();
+    }
+
+    function tickClock() {
+      const now = new Date();
+      const el = document.getElementById('live-clock');
+      if (el) el.textContent = now.toLocaleString();
+      const timerEl = document.getElementById('live-timer-display');
+      if (timerEl) {
+        const sec = state.timerRunning && state.timerStart ? Math.floor((Date.now() - state.timerStart) / 1000) : 0;
+        const h = String(Math.floor(sec / 3600)).padStart(2, '0');
+        const m = String(Math.floor((sec % 3600) / 60)).padStart(2, '0');
+        const s = String(sec % 60).padStart(2, '0');
+        timerEl.textContent = `${h}:${m}:${s}`;
+      }
+    }
+
+    window.addEventListener('online', fetchLiveRates);
+    window.addEventListener('offline', updateNetworkPill);
+
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('./sw.js').catch(() => {});
+      });
+    }
+
+    applyTheme();
+    tickClock();
+    timerInterval = setInterval(tickClock, 1000);
+    if (state.currentUser) enterApp();
+  </script>
+</body>
+</html>
